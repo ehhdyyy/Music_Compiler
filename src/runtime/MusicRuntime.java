@@ -1,5 +1,8 @@
 package runtime;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import javax.sound.midi.MidiChannel;
 import javax.sound.midi.MidiSystem;
 import javax.sound.midi.Synthesizer;
@@ -8,6 +11,9 @@ import javax.sound.midi.Synthesizer;
  * Runtime library called by compiled .mus programs.
  * Pitches are MIDI note numbers (60 = middle C); durations are in beats.
  * If no MIDI synthesizer is available, notes are still printed and timed.
+ *
+ * A song records each track against its own beat cursor, then perform()
+ * plays the merged events on one clock. Outside a song, notes play immediately.
  */
 public class MusicRuntime
 {
@@ -16,6 +22,29 @@ public class MusicRuntime
     private static int bpm = 120;
     private static int velocity = 90;
     private static boolean started = false;
+
+    private static boolean recording = false;
+    private static int cursor = 0;
+    private static int songLength = 0;
+    private static final List<Ev> events = new ArrayList<>();
+
+    private static final int TEMPO = 0, INSTR = 1, PRINT = 2, OFF = 3, ON = 4;
+
+    private static final class Ev implements Comparable<Ev>
+    {
+        final int beat, kind, pitch, extra;
+        final String text;
+        Ev(int beat, int kind, int pitch, int extra, String text)
+        {
+            this.beat = beat; this.kind = kind; this.pitch = pitch;
+            this.extra = extra; this.text = text;
+        }
+        public int compareTo(Ev o)
+        {
+            if (beat != o.beat) return Integer.compare(beat, o.beat);
+            return Integer.compare(kind, o.kind);
+        }
+    }
 
     private static void init()
     {
@@ -36,17 +65,99 @@ public class MusicRuntime
         catch (InterruptedException ignored) {}
     }
 
+    private static int clampPitch(int pitch) { return Math.max(0, Math.min(127, pitch)); }
+
+    private static void advance(int beats)
+    {
+        cursor += Math.max(0, beats);
+        if (cursor > songLength) songLength = cursor;
+    }
+
+    private static void recordNote(int start, int pitch, int beats, String line)
+    {
+        if (beats <= 0) return;
+        events.add(new Ev(start, ON, pitch, velocity, line));
+        events.add(new Ev(start + beats, OFF, pitch, 0, null));
+    }
+
+    public static void beginSong()
+    {
+        if (recording) throw new IllegalStateException("cannot nest songs");
+        recording = true;
+        cursor = 0;
+        songLength = 0;
+        events.clear();
+    }
+
+    public static void beginTrack()
+    {
+        if (!recording) return;
+        if (cursor > songLength) songLength = cursor;
+        cursor = 0;
+    }
+
+    /** Play every recorded track on one clock. A shared pitch stays on until
+     *  the last track holding it ends. */
+    public static void perform()
+    {
+        if (!recording) return;
+        recording = false;
+        init();
+        if (cursor > songLength) songLength = cursor;
+        events.sort(null);
+        int[] held = new int[128];
+        int now = 0, i = 0;
+        while (i < events.size()) {
+            int beat = events.get(i).beat;
+            sleepBeats(beat - now);
+            now = beat;
+            while (i < events.size() && events.get(i).beat == beat) apply(events.get(i++), held);
+        }
+        sleepBeats(songLength - now);
+        events.clear();
+    }
+
+    private static void apply(Ev e, int[] held)
+    {
+        if (e.kind == TEMPO) {
+            bpm = e.extra;
+            System.out.println(e.text);
+        } else if (e.kind == INSTR) {
+            if (channel != null) channel.programChange(e.extra);
+        } else if (e.kind == PRINT) {
+            System.out.println(e.text);
+        } else if (e.kind == OFF) {
+            if (held[e.pitch] == 0) return;
+            if (--held[e.pitch] == 0 && channel != null) channel.noteOff(e.pitch);
+        } else {
+            if (e.text != null) System.out.println(e.text);
+            if (held[e.pitch] == 0 && channel != null) channel.noteOn(e.pitch, e.extra);
+            held[e.pitch]++;
+        }
+    }
+
     public static void tempo(int newBpm)
     {
-        bpm = Math.max(1, newBpm);
+        int b = Math.max(1, newBpm);
+        if (recording) {
+            events.add(new Ev(cursor, TEMPO, 0, b, "tempo " + b));
+            return;
+        }
+        bpm = b;
         System.out.println("tempo " + bpm);
     }
 
     public static void play(int pitch, int beats)
     {
         init();
-        pitch = Math.max(0, Math.min(127, pitch));
-        System.out.println("play " + noteName(pitch) + " (" + pitch + ") for " + beats + " beat(s)");
+        pitch = clampPitch(pitch);
+        String line = "play " + noteName(pitch) + " (" + pitch + ") for " + beats + " beat(s)";
+        if (recording) {
+            recordNote(cursor, pitch, beats, line);
+            advance(beats);
+            return;
+        }
+        System.out.println(line);
         if (channel != null) channel.noteOn(pitch, velocity);
         sleepBeats(beats);
         if (channel != null) channel.noteOff(pitch);
@@ -73,12 +184,19 @@ public class MusicRuntime
         int[] notes = new int[offsets.length];
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < offsets.length; i++) {
-            notes[i] = Math.max(0, Math.min(127, root + offsets[i]));
+            notes[i] = clampPitch(root + offsets[i]);
             sb.append(i == 0 ? "" : " ").append(noteName(notes[i]));
         }
-        root = Math.max(0, Math.min(127, root));
-        System.out.println("chord " + noteName(root) + CHORD_NAMES[quality]
-                           + " [" + sb + "] for " + beats + " beat(s)");
+        root = clampPitch(root);
+        String line = "chord " + noteName(root) + CHORD_NAMES[quality]
+                      + " [" + sb + "] for " + beats + " beat(s)";
+        if (recording) {
+            events.add(new Ev(cursor, PRINT, 0, 0, line));
+            for (int n : notes) recordNote(cursor, n, beats, null);
+            advance(beats);
+            return;
+        }
+        System.out.println(line);
         if (channel != null) for (int n : notes) channel.noteOn(n, velocity);
         sleepBeats(beats);
         if (channel != null) for (int n : notes) channel.noteOff(n);
@@ -87,14 +205,25 @@ public class MusicRuntime
     public static void rest(int beats)
     {
         init();
-        System.out.println("rest " + beats + " beat(s)");
+        String line = "rest " + beats + " beat(s)";
+        if (recording) {
+            events.add(new Ev(cursor, PRINT, 0, 0, line));
+            advance(beats);
+            return;
+        }
+        System.out.println(line);
         sleepBeats(beats);
     }
 
     public static void instrument(int program)
     {
         init();
-        if (channel != null) channel.programChange(Math.max(0, Math.min(127, program)));
+        int p = Math.max(0, Math.min(127, program));
+        if (recording) {
+            events.add(new Ev(cursor, INSTR, 0, p, null));
+            return;
+        }
+        if (channel != null) channel.programChange(p);
     }
 
     public static void volume(int v) { velocity = Math.max(0, Math.min(127, v)); }

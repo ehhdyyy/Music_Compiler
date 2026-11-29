@@ -19,9 +19,8 @@ type      : 'int'
           | 'Song';
 
 songDecl : 'song' ID '{' songMember* '}';
-// Song members and track events are built-in calls: tempo(120); play(60, 1); chord(60, 0, 2); rest(1);
 songMember : callStmt | trackDecl ;
-trackDecl : 'track' ID '{' callStmt* '}';
+trackDecl : 'track' ID block ;
 
 // Named constants such as Pitch.C4, Chord.Major, Duration.Quarter
 enumLit : ('Pitch' | 'Chord' | 'Duration') '.' ID ;

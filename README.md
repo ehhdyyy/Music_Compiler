@@ -137,8 +137,30 @@ constants, so they work anywhere an `int` is expected:
 - `Chord`: `Major Minor Dim Aug Dom7 Maj7 Min7` (codes 0 to 6).
 - `Duration`: `Whole` (4 beats), `Half` (2), `Quarter` (1).
 
-`song` and `track` blocks parse, but code generation reports
-"song declarations are not supported yet".
+### Songs
+
+A song is a set of tracks that start at the same beat. Each track is a normal
+block, so it can hold `for`, `while`, and `if`. Call the song by name:
+
+```
+song Tune {
+    track pulse {
+        for (int i = 0; i < 4; i = i + 1) {
+            play(Pitch.C2, Duration.Quarter);
+        }
+    }
+    track harmony {
+        chord(Pitch.C3, Chord.Major, Duration.Whole);
+    }
+}
+
+main {
+    Tune();
+}
+```
+
+`tempo` inside a song changes the clock for every track. `Together.mus` plays
+a pulse, an arpeggio, and chords together.
 
 ### Type checking
 
@@ -160,15 +182,15 @@ and the other music types count as `int`. The compiler reports an error for:
   variable, an undefined function, the wrong number of arguments, a variable
   declared twice in the same block, a `return` that does not match the
   function type, a void function used as a value, a type mismatch, an unknown
-  `Pitch`/`Chord`/`Duration` constant, an integer literal that is too large,
-  and a `song` declaration (not supported yet).
+  `Pitch`/`Chord`/`Duration` constant, and an integer literal that is too large.
 
 ### How the runtime fits in
 
 `MusicRuntime` is a small runtime library, like `libc` for C. The compiler
 does not use `javax.sound.midi`. `CodeGenerator` emits a static call such as
 `runtime.MusicRuntime.play(60, 1)`, and the runtime sends the MIDI messages to
-Java's built-in synthesizer and waits for the length of the note. The
+Java's built-in synthesizer and waits for the length of the note. Inside a
+song, each track is recorded first and the tracks play together. The
 `.class` file is not self-contained: `build\classes` must be on the classpath
 when it runs. Playback is live, so no `.mid` file is written.
 
@@ -176,7 +198,7 @@ when it runs. Playback is live, so no `.mid` file is written.
 
 ```
 Music.g4                              ANTLR grammar
-Scale.mus, Chords.mus, T.mus          Sample programs
+Scale.mus, Chords.mus, T.mus, Together.mus   Sample programs
 Bad.mus                               Programs with errors (should not compile)
 build.ps1                             Build-and-run script
 lib/                                  antlr and jasmin jars
