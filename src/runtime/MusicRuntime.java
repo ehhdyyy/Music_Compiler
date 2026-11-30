@@ -150,7 +150,10 @@ public class MusicRuntime
             if (--held[e.pitch] == 0 && channel != null) channel.noteOff(e.pitch);
         } else {
             if (e.text != null) System.out.println(e.text);
-            if (held[e.pitch] == 0 && channel != null) channel.noteOn(e.pitch, e.extra);
+            if (channel != null) {
+                if (held[e.pitch] > 0) channel.noteOff(e.pitch); // retrigger over a held pitch
+                channel.noteOn(e.pitch, e.extra);
+            }
             held[e.pitch]++;
         }
     }

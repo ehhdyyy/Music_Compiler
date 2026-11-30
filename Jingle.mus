@@ -7,16 +7,28 @@ compose Jingle
 func void verse() {
     // Dashing through the snow
     play(Pitch.G3, 2); play(Pitch.E4, 2); play(Pitch.D4, 2); play(Pitch.C4, 2);
-    play(Pitch.G3, 6); rest(2);
+    play(Pitch.G3, 6); 
     // In a one-horse open sleigh
     play(Pitch.G3, 1); play(Pitch.G3, 1); play(Pitch.G3, 2); play(Pitch.E4, 2);
     play(Pitch.D4, 2); play(Pitch.C4, 2); play(Pitch.A3, 8);
     // O'er the fields we go
     play(Pitch.A3, 2); play(Pitch.F4, 2); play(Pitch.E4, 2); play(Pitch.D4, 2);
-    play(Pitch.B3, 6); rest(2);
+    play(Pitch.B3, 8);
     // Laughing all the way
     play(Pitch.G4, 2); play(Pitch.G4, 2); play(Pitch.F4, 2); play(Pitch.D4, 2);
-    play(Pitch.E4, 4);
+    play(Pitch.E4, 8);
+    // Bells on bobtails ring
+    play(Pitch.G3, 2); play(Pitch.E4, 2); play(Pitch.D4, 2); play(Pitch.C4, 2);
+    play(Pitch.G3, 8);
+    // Making spirits bright
+    play(Pitch.G3, 2); play(Pitch.E4, 2); play(Pitch.D4, 2); play(Pitch.C4, 2); 
+    play(Pitch.A3, 6);
+    // What fun it is to ride and sing a sleighing song to night. Oh!
+    play(Pitch.A3, 2); 
+    play(Pitch.A3, 2); play(Pitch.F4, 2); play(Pitch.E4, 2); play(Pitch.D4, 2);
+    play(Pitch.G4, 2); play(Pitch.G4, 2); play(Pitch.G4, 2); play(Pitch.G4, 2);
+    play(Pitch.A4, 2); play(Pitch.G4, 2); play(Pitch.F4, 2); play(Pitch.D4, 2);
+    play(Pitch.C4, 4); chord(Pitch.C4, Chord.Major, 4);
 }
 
 // "Jingle bells, jingle bells, jingle all the way"
@@ -27,22 +39,57 @@ func void jingle() {
     play(Pitch.E4, 8);
 }
 
+song Tune {
+    track melody {
+        verse();
+        jingle();
+        // "Oh what fun it is to ride in a one-horse open sleigh"
+        play(Pitch.F4, 2); play(Pitch.F4, 2); play(Pitch.F4, 3); play(Pitch.F4, 1);
+        play(Pitch.F4, 2); play(Pitch.E4, 2); play(Pitch.E4, 2); play(Pitch.E4, 1); play(Pitch.E4, 1);
+        play(Pitch.E4, 2); play(Pitch.D4, 2); play(Pitch.D4, 2); play(Pitch.E4, 2);
+        play(Pitch.D4, 4); play(Pitch.G4, 4);
+
+        jingle();
+        play(Pitch.F4, 2); play(Pitch.F4, 2); play(Pitch.F4, 3); play(Pitch.F4, 1);
+        play(Pitch.F4, 2); play(Pitch.E4, 2); play(Pitch.E4, 2); play(Pitch.E4, 1); play(Pitch.E4, 1);
+        play(Pitch.G4, 2); play(Pitch.G4, 2); play(Pitch.F4, 2); play(Pitch.D4, 2);
+        play(Pitch.C4, 8);
+    }
+    
+    track harmony {
+        volume(50);
+
+        for (int i = 0; i < 2; i = i + 1) {
+            chord(Pitch.C3, Chord.Major, 8);
+            chord(Pitch.C3, Chord.Major, 8);
+            chord(Pitch.C3, Chord.Major, 8);
+            chord(Pitch.F3, Chord.Major, 8);
+            chord(Pitch.F3, Chord.Major, 8);
+            chord(Pitch.G3, Chord.Major, 8);
+            chord(Pitch.G3, Chord.Major, 8);
+            chord(Pitch.C3, Chord.Major, 8); 
+        }
+
+        for (int i = 0; i < 2; i = i + 1) {
+            chord(Pitch.C3, Chord.Major, 8);
+            chord(Pitch.C3, Chord.Major, 8);
+            chord(Pitch.C3, Chord.Major, 8);
+            chord(Pitch.C3, Chord.Major, 8);
+            chord(Pitch.F3, Chord.Major, 8);
+            chord(Pitch.C3, Chord.Major, 8);
+            chord(Pitch.G3, Chord.Major, 8);
+            if (i == 0){
+                chord(Pitch.G3, Chord.Major,8);
+            }else{
+                chord(Pitch.C3, Chord.Major, 8); 
+            }
+            
+        }
+        
+    }
+}
+
 main {
     tempo(240);
-    instrument(0);
-
-    verse();
-
-    jingle();
-    // "Oh what fun it is to ride in a one-horse open sleigh"
-    play(Pitch.F4, 2); play(Pitch.F4, 2); play(Pitch.F4, 3); play(Pitch.F4, 1);
-    play(Pitch.F4, 2); play(Pitch.E4, 2); play(Pitch.E4, 2); play(Pitch.E4, 1); play(Pitch.E4, 1);
-    play(Pitch.E4, 2); play(Pitch.D4, 2); play(Pitch.D4, 2); play(Pitch.E4, 2);
-    play(Pitch.D4, 4); play(Pitch.G4, 4);
-
-    jingle();
-    play(Pitch.F4, 2); play(Pitch.F4, 2); play(Pitch.F4, 3); play(Pitch.F4, 1);
-    play(Pitch.F4, 2); play(Pitch.E4, 2); play(Pitch.E4, 2); play(Pitch.E4, 1); play(Pitch.E4, 1);
-    play(Pitch.G4, 2); play(Pitch.G4, 2); play(Pitch.F4, 2); play(Pitch.D4, 2);
-    chord(Pitch.C4, Chord.Major, 8);
+    Tune();
 }
