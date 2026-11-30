@@ -41,6 +41,7 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
     private final Map<String, FuncSig> functions = new LinkedHashMap<>();
     private final List<String> errors = new ArrayList<>();
     private final Map<String, FuncDeclContext> funcDecls = new java.util.HashMap<>();
+    private final Map<String, SongDeclContext> songDecls = new java.util.HashMap<>();
 
     private String className;
     private Deque<Symtab> scopes;       // innermost scope first
@@ -90,7 +91,7 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
         builtin("chord",      "void", "int", "int", "int"); // chord(root, quality, beats)
         builtin("rest",       "void", "int");         // rest(beats)
         builtin("tempo",      "void", "int");         // tempo(bpm)
-        builtin("instrument", "void", "int");         // instrument(program 0-127)
+        builtin("instrument", "void", "int");         // instrument(program 0-127)  
         builtin("volume",     "void", "int");         // volume(velocity 0-127)
         builtin("print",      "void", "int");         // print(value)
     }
@@ -119,6 +120,7 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
         // Pass 1: record every function signature so calls can come before declarations.
         for (TopLevelDeclContext t : ctx.topLevelDecl()) {
             FuncDeclContext f = t.funcDecl();
+            SongDeclContext s = t.songDecl();
             if (f != null)
             {
                 String name = f.ID().getText();
@@ -128,6 +130,13 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
                 if (f.paramList() != null)
                     for (ParamContext p : f.paramList().param()) params.add(p.type().getText());
                 functions.put(name, new FuncSig(name, className, params, f.retType().getText()));
+            }
+            else if (s != null)
+            {
+                String name = s.ID().getText();
+                if (functions.containsKey(name)) { error(s, "song '" + name + "' already defined"); continue; }
+                songDecls.put(name, s);
+                functions.put(name, new FuncSig(name, className, List.of(), "void"));
             }
         }
 
@@ -142,7 +151,7 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
         for (TopLevelDeclContext decl : ctx.topLevelDecl()) {
             FuncDeclContext function = decl.funcDecl();
             if (function != null) visit(function);
-            else error(decl, "song declarations are not supported yet");
+            else if (decl.songDecl() != null) visit(decl.songDecl());
         }
         visit(ctx.mainBlock());
         return null;
@@ -167,6 +176,32 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
         // Fall-through at the end of the method.
         if (sig.ret.equals("void")) emitter.emit("return");
         else { emitter.emit("iconst_0"); emitter.emit("ireturn"); }
+        emitter.endMethod(64, Math.max(maxSlot, 1));
+        return null;
+    }
+
+    @Override
+    public Void visitSongDecl(SongDeclContext ctx)
+    {
+        FuncSig sig = functions.get(ctx.ID().getText());
+        if (sig == null || !sig.owner.equals(className) || songDecls.get(sig.name) != ctx) return null;
+        currentFunc = sig;
+        startScopes(0);
+
+        emitter.beginMethod("private static " + sig.name + sig.descriptor());
+        emitter.emit("invokestatic " + RUNTIME + "/beginSong()V");
+        for (SongMemberContext member : ctx.songMember()) {
+            TrackDeclContext track = member.trackDecl();
+            if (track != null) {
+                emitter.comment("track " + track.ID().getText());
+                emitter.emit("invokestatic " + RUNTIME + "/beginTrack()V");
+                visit(track.block());
+            } else {
+                visit(member.callStmt());
+            }
+        }
+        emitter.emit("invokestatic " + RUNTIME + "/perform()V");
+        emitter.emit("return");
         emitter.endMethod(64, Math.max(maxSlot, 1));
         return null;
     }

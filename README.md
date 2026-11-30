@@ -11,7 +11,7 @@ Scale.mus --ANTLR--> parse tree --CodeGenerator/Emitter--> Scale.j --Jasmin--> S
 ## Requirements
 
 - Java JDK 17 or newer (`java` and `javac` on your PATH)
-- Windows PowerShell
+- Windows PowerShell for `build.ps1`, or macOS Terminal/zsh (commands below)
 - `lib/antlr-4.13.2-complete.jar` and `lib/jasmin.jar` 
 
 ## Quick start
@@ -19,21 +19,21 @@ Scale.mus --ANTLR--> parse tree --CodeGenerator/Emitter--> Scale.j --Jasmin--> S
 From the project root in PowerShell:
 
 ```powershell
-.\build.ps1                 # compiles and plays Scale.mus
-.\build.ps1 MySong.mus      # compiles and plays any other .mus file
+.\build.ps1                 # compiles and plays Scale.mus or ./build.ps1 (for Linux/MacOS)
+.\build.ps1 MySong.mus      # compiles and plays any other .mus file ./build.ps1 MySong.mus (for Linux/MacOS)
 ```
 
 To also print the symbol table (functions, and every scope's variables with
 kind, type, JVM slot, and declaration line):
 
 ```powershell
-.\build.ps1 Scale.mus -Symtab
+.\build.ps1 Scale.mus -Symtab # ./build.ps1 Scale.mus -Symtab (for Linux/MacOS)
 ```
 
 If PowerShell blocks the script ("running scripts is disabled"), run it like this:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1 Scale.mus
+powershell -ExecutionPolicy Bypass -File .\build.ps1 Scale.mus # pwsh ... ./build.ps1 Scale.mus (for Linux/MacOS)
 ```
 
 ## What build.ps1 does
@@ -59,6 +59,20 @@ java -cp "build;build\classes" Scale
 `runtime.MusicRuntime`. On Windows the classpath separator is `;`. Keep the
 quotes.
 
+### macOS (Terminal/zsh)
+
+From the project root, run these commands to compile and play `Scale.mus`:
+
+| Step | Command | Output |
+|------|---------|--------|
+| 1. Generate the parser | `java -jar lib/antlr-4.13.2-complete.jar -visitor -no-listener -package frontend -Xexact-output-dir -o src/frontend Music.g4` | `src/frontend/Music*.java` |
+| 2. Create the classes directory | `mkdir -p build/classes` | `build/classes/` |
+| 3. Compile the compiler and runtime | `javac -cp lib/antlr-4.13.2-complete.jar -d build/classes $(find src -name '*.java')` | `build/classes/` |
+| 4. Compile the `.mus` file to Jasmin | `java -cp "lib/antlr-4.13.2-complete.jar:build/classes" backend.compiler.Compiler Scale.mus build` | `build/Scale.j` |
+| 5. Assemble with Jasmin | `java -jar lib/jasmin.jar -d build build/Scale.j` | `build/Scale.class` |
+| 6. Run the program | `java -cp "build:build/classes" Scale` | plays the music |
+
+
 ## Testing only the grammar
 
 To check that a `.mus` file parses, without generating code:
@@ -67,6 +81,15 @@ To check that a `.mus` file parses, without generating code:
 java -jar lib\antlr-4.13.2-complete.jar -o gen Music.g4
 javac -cp lib\antlr-4.13.2-complete.jar -d gen gen\*.java
 java -cp "lib\antlr-4.13.2-complete.jar;gen" org.antlr.v4.gui.TestRig Music program -tree Scale.mus
+```
+
+On macOS, use these equivalent commands:
+
+```sh
+mkdir -p gen
+java -jar lib/antlr-4.13.2-complete.jar -o gen Music.g4
+javac -cp lib/antlr-4.13.2-complete.jar -d gen $(find gen -name '*.java')
+java -cp "lib/antlr-4.13.2-complete.jar:gen" org.antlr.v4.gui.TestRig Music program -tree Scale.mus
 ```
 
 Replace `-tree` with `-gui` to see the tree in a window, or with `-tokens` to
@@ -110,8 +133,9 @@ main {
 | `volume(v)` | Set the note velocity, 0 to 127 (default 90) |
 | `print(value)` | Print an integer |
 
-Each built-in also prints a line such as `play C4 (60) for 1 beat(s)`, so you
-can check the output when no sound device is available.
+Each built-in also prints a line such as `play C4 (60) for 1 beat(s)  t=0ms`,
+so you can check the output when no sound device is available. The `t=` value
+is the milliseconds since the first note, and it is a debug aid.
 
 Chord qualities (the second argument of `chord`). An unknown code plays a
 major chord. Notes are clamped to 0 to 127. `Chords.mus` is a sample program.
@@ -137,8 +161,30 @@ constants, so they work anywhere an `int` is expected:
 - `Chord`: `Major Minor Dim Aug Dom7 Maj7 Min7` (codes 0 to 6).
 - `Duration`: `Whole` (4 beats), `Half` (2), `Quarter` (1).
 
-`song` and `track` blocks parse, but code generation reports
-"song declarations are not supported yet".
+### Songs
+
+A song is a set of tracks that start at the same beat. Each track is a normal
+block, so it can hold `for`, `while`, and `if`. Call the song by name:
+
+```
+song Tune {
+    track pulse {
+        for (int i = 0; i < 4; i = i + 1) {
+            play(Pitch.C2, Duration.Quarter);
+        }
+    }
+    track harmony {
+        chord(Pitch.C3, Chord.Major, Duration.Whole);
+    }
+}
+
+main {
+    Tune();
+}
+```
+
+`tempo` inside a song changes the clock for every track. `Together.mus` plays
+a pulse, an arpeggio, and chords together.
 
 ### Type checking
 
@@ -160,23 +206,30 @@ and the other music types count as `int`. The compiler reports an error for:
   variable, an undefined function, the wrong number of arguments, a variable
   declared twice in the same block, a `return` that does not match the
   function type, a void function used as a value, a type mismatch, an unknown
-  `Pitch`/`Chord`/`Duration` constant, an integer literal that is too large,
-  and a `song` declaration (not supported yet).
+  `Pitch`/`Chord`/`Duration` constant, and an integer literal that is too large.
 
 ### How the runtime fits in
 
 `MusicRuntime` is a small runtime library, like `libc` for C. The compiler
 does not use `javax.sound.midi`. `CodeGenerator` emits a static call such as
 `runtime.MusicRuntime.play(60, 1)`, and the runtime sends the MIDI messages to
-Java's built-in synthesizer and waits for the length of the note. The
+Java's built-in synthesizer and waits for the length of the note. Inside a
+song, each track is recorded first and the tracks play together. The
 `.class` file is not self-contained: `build\classes` must be on the classpath
 when it runs. Playback is live, so no `.mid` file is written.
+
+On the first note, `init()` opens the synthesizer and waits until its audio
+clock has advanced (the `start + ...` value in the `while` loop, in
+microseconds, with a 5 second limit), so the first notes are not lost. Notes
+end on an absolute clock, so timing does not drift over a long song. After you
+edit `MusicRuntime.java`, rebuild with `.\build.ps1` so `build\classes` is
+updated.
 
 ## Project layout
 
 ```
 Music.g4                              ANTLR grammar
-Scale.mus, Chords.mus, T.mus          Sample programs
+Scale.mus, Chords.mus, Jingle.mus, T.mus, Together.mus  Sample programs
 Bad.mus                               Programs with errors (should not compile)
 build.ps1                             Build-and-run script
 lib/                                  antlr and jasmin jars

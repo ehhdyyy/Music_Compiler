@@ -1,0 +1,30 @@
+compose Together
+
+// A pulse, an arpeggio, and chords, all starting at beat 0.
+// The tempo change is on the shared clock, so every track speeds up.
+
+song Tune {
+    track pulse {
+        for (int i = 0; i < 8; i = i + 1) {
+            if (i == 4) { tempo(200); }
+            play(Pitch.C2, Duration.Quarter);
+        }
+    }
+    track arpeggio {
+        for (int i = 0; i < 2; i = i + 1) {
+            play(Pitch.C4, Duration.Quarter);
+            play(Pitch.E4, Duration.Quarter);
+            play(Pitch.G4, Duration.Quarter);
+            play(Pitch.C5, Duration.Quarter);
+        }
+    }
+    track harmony {
+        chord(Pitch.C3, Chord.Major, Duration.Whole);
+        chord(Pitch.F3, Chord.Minor, Duration.Whole);
+    }
+}
+
+main {
+    tempo(120);
+    Tune();
+}
