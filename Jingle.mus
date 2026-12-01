@@ -90,6 +90,6 @@ song Tune {
 }
 
 main {
-    tempo(240);
+    tempo(320);
     Tune();
 }
