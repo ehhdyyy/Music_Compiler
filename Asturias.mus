@@ -1,0 +1,60 @@
+compose Asturias
+
+func void strike(int note) {
+    play(note, 1);
+    play(Pitch.B3, 1);
+}
+
+// E B C A B G
+func void cell() {
+    strike(Pitch.E3);
+    strike(Pitch.B3);
+    strike(Pitch.C4);
+    strike(Pitch.A3);
+    strike(Pitch.B3);
+    strike(Pitch.G3);
+}
+
+// F# G A B A G
+func void turn() {
+    strike(Pitch.Fs3);
+    strike(Pitch.G3);
+    strike(Pitch.A3);
+    strike(Pitch.B3);
+    strike(Pitch.A3);
+    strike(Pitch.G3);
+}
+
+song Leyenda {
+    track melody {
+        volume(100);
+        cell();
+        cell();
+        turn();
+        turn();
+        for (int i = 0; i < 6; i = i + 1) {
+            strike(Pitch.E3);
+        }
+    }
+    // Silent during the first two bars, then the second high string.
+    track high {
+        volume(85);
+        rest(24);
+        for (int i = 0; i < 18; i = i + 1) {
+            rest(1);
+            play(Pitch.E4, 1);
+        }
+    }
+    track bass {
+        volume(65);
+        for (int i = 0; i < 5; i = i + 1) {
+            play(Pitch.E2, 12);
+        }
+    }
+}
+
+main {
+    tempo(360);
+    instrument(24);    // General MIDI nylon guitar
+    Leyenda();
+}
