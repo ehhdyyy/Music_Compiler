@@ -6,6 +6,8 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.antlr.v4.runtime.ParserRuleContext;
 
@@ -27,12 +29,19 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
     /** Signature of a user function or built-in. */
     static class FuncSig
     {
-        final String name; final String owner; final List<String> params; final String ret;
-        FuncSig(String name, String owner, List<String> params, String ret)
-        { this.name = name; this.owner = owner; this.params = params; this.ret = ret; }
+        final String name; final String owner; final List<Set<String>> params; final String ret;
+        FuncSig(String name, String owner, List<Set<String>> params, String ret)
+        {
+            this.name = name;
+            this.owner = owner;
+            this.params = params.stream().map(Set::copyOf).toList();
+            this.ret = ret;
+        }
 
         String descriptor()
         {
+            if (params.isEmpty())
+                return "()" + (ret.equals("void") ? "V" : "I");
             return "(" + "I".repeat(params.size()) + ")" + (ret.equals("void") ? "V" : "I");
         }
     }
@@ -67,7 +76,7 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
         sb.append(String.format("%-12s %-8s %-22s %s%n", "Name", "Return", "Params", "Owner"));
         for (FuncSig f : functions.values())
             sb.append(String.format("%-12s %-8s %-22s %s%n",
-                      f.name, f.ret, "(" + String.join(", ", f.params) + ")",
+                      f.name, f.ret, "(" + f.params.stream().map(Set::toString).collect(Collectors.joining(", ")) + ")",
                       f.owner.equals(RUNTIME) ? "built-in" : f.owner));
 
         for (Map.Entry<String, Symtab> scope : allScopes) {
@@ -87,18 +96,33 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
 
     public CodeGenerator()
     {
-        builtin("play",       "void", "int", "int");  // play(pitch, beats)
-        builtin("chord",      "void", "int", "int", "int"); // chord(root, quality, beats)
-        builtin("rest",       "void", "int");         // rest(beats)
+        builtin("play",       "void", List.of(Set.of("Pitch", "int"), Set.of("Duration", "int")));  // play(pitch, beats)
+        builtin("chord",      "void", List.of(Set.of( "Pitch", "int"), Set.of( "Chord", "int"), Set.of("Duration", "int"))); // chord(root, quality, beats)
+        builtin("rest",       "void", List.of(Set.of("Duration", "int")));         // rest(beats)
         builtin("tempo",      "void", "int");         // tempo(bpm)
-        builtin("instrument", "void", "int");         // instrument(program 0-127)  
+        builtin("instrument", "void", List.of(Set.of("Instrument", "int")));         // instrument(program 0-127)  
         builtin("volume",     "void", "int");         // volume(velocity 0-127)
         builtin("print",      "void", "int");         // print(value)
     }
 
+    //Single type functions
     private void builtin(String name, String ret, String... params)
     {
-        functions.put(name, new FuncSig(name, RUNTIME, List.of(params), ret));
+        List<Set<String>> aList = new ArrayList<Set<String>>();
+        for (String param : params) {
+            aList.add(Set.of(param));
+        }
+        functions.put(name, new FuncSig(name, RUNTIME, aList, ret));
+    }
+
+    //Multiple optional type functions
+    private void builtin(String name, String ret, List<Set<String>> params)
+    {
+        List<Set<String>> aList = new ArrayList<Set<String>>();
+        for (Set<String> param : params) {
+            aList.add(param);
+        }
+        functions.put(name, new FuncSig(name, RUNTIME, aList, ret));
     }
 
     public List<String> getErrors() { return errors; }
@@ -126,9 +150,10 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
                 String name = f.ID().getText();
                 if (functions.containsKey(name)) { error(f, "function '" + name + "' already defined"); continue; }
                 funcDecls.put(name, f);
-                List<String> params = new ArrayList<>();
+                List<Set<String>> params = new ArrayList<Set<String>>();
                 if (f.paramList() != null)
-                    for (ParamContext p : f.paramList().param()) params.add(p.type().getText());
+                    for (ParamContext p : f.paramList().param())
+                        params.add(TypeRules.allowedSourceTypes(p.type().getText()));
                 functions.put(name, new FuncSig(name, className, params, f.retType().getText()));
             }
             else if (s != null)
@@ -277,7 +302,7 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
     public Void visitVarDecl(VarDeclContext ctx)
     {
         if (ctx.expr() != null) {
-            expect(ctx, ctx.expr(), kind(ctx.type().getText()), "initializer of '" + ctx.ID().getText() + "'");
+            expectCompatible(ctx, ctx.expr(), TypeRules.allowedSourceTypes(ctx.type().getText()), "initializer of '" + ctx.ID().getText() + "'");
             visit(ctx.expr());
         } else emitter.emit("iconst_0");
         SymtabEntry e = declare(ctx, ctx.ID().getText(), ctx.type().getText(), Kind.VARIABLE);
@@ -291,7 +316,7 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
         visit(ctx.expr());
         SymtabEntry e = lookupVar(ctx, ctx.ID().getText());
         if (e != null) {
-            expect(ctx, ctx.expr(), kind(types.getOrDefault(e, "int")), "assignment to '" + ctx.ID().getText() + "'");
+            expectCompatible(ctx, ctx.expr(), TypeRules.allowedSourceTypes(types.getOrDefault(e, "int")), "assignment to '" + ctx.ID().getText() + "'");
             emitter.emit("istore " + slot(e));
         } else emitter.emit("pop");
         return null;
@@ -342,7 +367,7 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
         visit(ctx.expr(1));
         SymtabEntry e = lookupVar(ctx, ctx.ID().getText());
         if (e != null) {
-            expect(ctx, ctx.expr(1), kind(types.getOrDefault(e, "int")),
+            expectCompatible(ctx, ctx.expr(1), TypeRules.allowedSourceTypes(types.getOrDefault(e, "int")),
                    "assignment to '" + ctx.ID().getText() + "'");
             emitter.emit("istore " + slot(e));
         } else emitter.emit("pop");
@@ -361,7 +386,7 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
         if (currentFunc.name.equals("main")) emitter.emit("invokestatic " + RUNTIME + "/finish()V");
         if (ctx.expr() != null) {
             if (isVoid) error(ctx, "void function cannot return a value");
-            else expect(ctx, ctx.expr(), kind(currentFunc.ret), "return value");
+            else expectCompatible(ctx, ctx.expr(), TypeRules.allowedSourceTypes(currentFunc.ret), "return value");
             visit(ctx.expr());
             emitter.emit(isVoid ? "return" : "ireturn");
         } else {
@@ -397,38 +422,56 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
             return null;
         }
         for (int i = 0; i < args.size(); i++)
-            expect(args.get(i), args.get(i), kind(sig.params.get(i)), "argument " + (i + 1) + " of '" + name + "'");
+            expectCompatible(args.get(i), args.get(i), sig.params.get(i), "argument " + (i + 1) + " of '" + name + "'");
         for (ExprContext a : args) visit(a);
         emitter.emit("invokestatic " + sig.owner + "/" + sig.name + sig.descriptor());
         return sig;
     }
 
     // ---------------- type checking ----------------
-    // Two kinds: "bool" and "int". Pitch, Duration, Chord and the other music
-    // types are int-compatible. "?" means unknown (an error was already reported).
-
-    private static String kind(String type)
-    {
-        return type.equals("bool") || type.equals("void") ? type : "int";
-    }
-
     /** Type of an expression, computed without emitting code or reporting errors. */
     private String typeOf(ExprContext e)
     {
         if (e instanceof ParensContext p) return typeOf(p.expr());
-        if (e instanceof UnaryContext u) return u.op.getText().equals("!") ? "bool" : "int";
-        if (e instanceof MulDivContext || e instanceof AddSubContext
-            || e instanceof IntLitContext || e instanceof EnumExprContext) return "int";
-        if (e instanceof RelationalContext || e instanceof EqualityContext
-            || e instanceof AndContext || e instanceof OrContext || e instanceof BoolLitContext) return "bool";
+        if ( e instanceof EnumExprContext) {
+            EnumExprContext enumE = (EnumExprContext) e;
+            return enumE.enumLit().getChild(0).getText();
+        }
+        if (e instanceof UnaryContext u)
+            return TypeRules.unaryResultType(u.op.getText(), typeOf(u.expr()));
+        if (e instanceof MulDivContext) {
+            MulDivContext md = (MulDivContext) e;
+            return TypeRules.arithmeticResultType(typeOf(md.expr(0)), md.op.getText(), typeOf(md.expr(1)));
+        }
+        if (e instanceof AddSubContext) {
+            AddSubContext as = (AddSubContext) e;
+            return TypeRules.arithmeticResultType(typeOf(as.expr(0)), as.op.getText(), typeOf(as.expr(1)));
+        }
+        if (e instanceof IntLitContext) return "int";
+        if (e instanceof RelationalContext r) {
+            return TypeRules.comparisonResultType(typeOf(r.expr(0)), r.op.getText(), typeOf(r.expr(1)));
+        }
+
+        if (e instanceof EqualityContext q) {
+            return TypeRules.comparisonResultType(typeOf(q.expr(0)), q.op.getText(), typeOf(q.expr(1)));
+        }
+        if (e instanceof AndContext a) {
+            return TypeRules.logicalResultType(typeOf(a.expr(0)), "&&", typeOf(a.expr(1)));
+        }
+        if (e instanceof OrContext o) {
+            return TypeRules.logicalResultType(typeOf(o.expr(0)), "||", typeOf(o.expr(1)));
+        }   
+        if (e instanceof BoolLitContext) {
+            return "bool";
+        }
         if (e instanceof CallExprContext c) {
             FuncSig sig = functions.get(c.call().ID().getText());
-            return sig == null || sig.ret.equals("void") ? "?" : kind(sig.ret);
+            return sig == null || sig.ret.equals("void") ? "?" : sig.ret;
         }
         if (e instanceof VarContext v) {
             for (Symtab s : scopes) {
                 SymtabEntry entry = s.lookup(v.ID().getText());
-                if (entry != null) return kind(types.getOrDefault(entry, "int"));
+                if (entry != null) return types.getOrDefault(entry, "int");
             }
         }
         return "?";
@@ -440,6 +483,15 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
         String got = typeOf(e);
         if (!got.equals("?") && !got.equals(want))
             error(at, "type mismatch in " + what + ": expected " + want + ", got " + got);
+    }
+
+    /** Report an error unless e has a compatible type. */
+    private void expectCompatible(ParserRuleContext at, ExprContext e, Set<String> want, String what)
+    {
+        String got = typeOf(e);
+        if (got.equals("?") || want.contains(got))
+                return;
+        error(at, "type mismatch in " + what + ": expected " + want + ", got " + got);
     }
 
     // ---------------- expressions ----------------
@@ -522,7 +574,12 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
     public Void visitUnary(UnaryContext ctx)
     {
         boolean not = ctx.op.getText().equals("!");
-        expect(ctx, ctx.expr(), not ? "bool" : "int", "operand of '" + ctx.op.getText() + "'");
+        String operandType = typeOf(ctx.expr());
+        if (!operandType.equals("?")
+                && TypeRules.unaryResultType(ctx.op.getText(), operandType).equals("?")) {
+            error(ctx, "operator '" + ctx.op.getText()
+                    + "' cannot be applied to " + operandType);
+        }
         visit(ctx.expr());
         if (!not) { emitter.emit("ineg"); return null; }
         String isZero = emitter.newLabel(), end = emitter.newLabel();
@@ -538,7 +595,11 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
     @Override
     public Void visitMulDiv(MulDivContext ctx)
     {
-        checkOperands(ctx, ctx.expr(0), ctx.expr(1), "int");
+        String leftType = typeOf(ctx.expr(0));
+        String rightType = typeOf(ctx.expr(1));
+        String resultType = TypeRules.arithmeticResultType(leftType, ctx.op.getText(), rightType);
+        if (!leftType.equals("?") && !rightType.equals("?") && resultType.equals("?"))
+            error(ctx, "invalid arithmetic operation: " + leftType + " " + ctx.op.getText() + " " + rightType);
         visit(ctx.expr(0)); visit(ctx.expr(1));
         switch (ctx.op.getText()) {
             case "*" -> emitter.emit("imul");
@@ -551,7 +612,11 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
     @Override
     public Void visitAddSub(AddSubContext ctx)
     {
-        checkOperands(ctx, ctx.expr(0), ctx.expr(1), "int");
+        String leftType = typeOf(ctx.expr(0));
+        String rightType = typeOf(ctx.expr(1));
+        String resultType = TypeRules.arithmeticResultType(leftType, ctx.op.getText(), rightType);
+        if (!leftType.equals("?") && !rightType.equals("?") && resultType.equals("?"))
+            error(ctx, "invalid arithmetic operation: " + leftType + " " + ctx.op.getText() + " " + rightType);
         visit(ctx.expr(0)); visit(ctx.expr(1));
         emitter.emit(ctx.op.getText().equals("+") ? "iadd" : "isub");
         return null;
@@ -560,35 +625,43 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
     @Override
     public Void visitRelational(RelationalContext ctx)
     {
-        checkOperands(ctx, ctx.expr(0), ctx.expr(1), "int");
-        String jump = switch (ctx.op.getText()) {
-            case "<"  -> "if_icmplt";
-            case "<=" -> "if_icmple";
-            case ">"  -> "if_icmpgt";
-            default   -> "if_icmpge";
-        };
-        compare(ctx.expr(0), ctx.expr(1), jump);
-        return null;
+        return emitComparison(ctx, ctx.expr(0), ctx.op.getText(), ctx.expr(1));
     }
 
     @Override
     public Void visitEquality(EqualityContext ctx)
     {
-        String l = typeOf(ctx.expr(0)), r = typeOf(ctx.expr(1));
-        if (!l.equals("?") && !r.equals("?") && !l.equals(r))
-            error(ctx, "type mismatch in '" + ctx.op.getText() + "': " + l + " vs " + r);
-        compare(ctx.expr(0), ctx.expr(1), ctx.op.getText().equals("==") ? "if_icmpeq" : "if_icmpne");
+        return emitComparison(ctx, ctx.expr(0), ctx.op.getText(), ctx.expr(1));
+    }
+
+    private Void emitComparison(
+        ParserRuleContext ctx,
+        ExprContext left,
+        String operator,
+        ExprContext right)
+    {
+        String leftType = typeOf(left);
+        String rightType = typeOf(right);
+        String resultType = TypeRules.comparisonResultType(leftType, operator, rightType);
+
+        if (!leftType.equals("?") && !rightType.equals("?") && resultType.equals("?")) {
+            error(ctx, "invalid comparison: " + leftType + " " + operator + " " + rightType);
+            return null;
+        }
+
+        String jump = switch (operator) {
+            case "<"  -> "if_icmplt";
+            case "<=" -> "if_icmple";
+            case ">"  -> "if_icmpgt";
+            case ">=" -> "if_icmpge";
+            case "==" -> "if_icmpeq";
+            case "!=" -> "if_icmpne";
+            default -> throw new IllegalArgumentException("Unknown comparison operator: " + operator);
+        };
+
+        compare(left, right, jump);
         return null;
     }
-
-    /** Both operands must have the wanted type. */
-    private void checkOperands(ParserRuleContext ctx, ExprContext left, ExprContext right, String want)
-    {
-        String op = ctx.getChild(1).getText();
-        expect(ctx, left, want, "left operand of '" + op + "'");
-        expect(ctx, right, want, "right operand of '" + op + "'");
-    }
-
     /** Push 1 if (left jump right) holds, else 0. */
     private void compare(ExprContext left, ExprContext right, String jump)
     {
@@ -605,7 +678,11 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
     @Override
     public Void visitAnd(AndContext ctx)
     {
-        checkOperands(ctx, ctx.expr(0), ctx.expr(1), "bool");
+        String leftType = typeOf(ctx.expr(0));
+        String rightType = typeOf(ctx.expr(1));
+        String resultType = TypeRules.logicalResultType(leftType, "&&", rightType);
+        if (!leftType.equals("?") && !rightType.equals("?") && resultType.equals("?"))
+            error(ctx, "operator '&&' requires bool operands, got " + leftType + " and " + rightType);
         String isFalse = emitter.newLabel(), end = emitter.newLabel();
         visit(ctx.expr(0));
         emitter.emit("ifeq " + isFalse);     // short-circuit
@@ -622,7 +699,11 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
     @Override
     public Void visitOr(OrContext ctx)
     {
-        checkOperands(ctx, ctx.expr(0), ctx.expr(1), "bool");
+        String leftType = typeOf(ctx.expr(0));
+        String rightType = typeOf(ctx.expr(1));
+        String resultType = TypeRules.logicalResultType(leftType, "||", rightType);
+        if (!leftType.equals("?") && !rightType.equals("?") && resultType.equals("?"))
+            error(ctx, "operator '||' requires bool operands, got " + leftType + " and " + rightType);
         String isTrue = emitter.newLabel(), end = emitter.newLabel();
         visit(ctx.expr(0));
         emitter.emit("ifne " + isTrue);      // short-circuit
