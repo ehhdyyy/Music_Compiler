@@ -15,4 +15,7 @@ main {
     print(twice(true));
     bool g = twice(2);
     a = false;
+    Pitch p = Duration.Whole;
+    Chord ch = Pitch.C4;
+//    Instrument i = Pitch.C4;
 }

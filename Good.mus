@@ -1,0 +1,14 @@
+compose Good
+main {
+  int x = 5;                       
+  bool b = true;                   
+  Pitch p = Pitch.C4;              
+  Duration d = Duration.Quarter;   
+  Chord c = Chord.Major;           
+  Pitch q = p;
+  Pitch pi = 5;
+  Pitch pit = x;
+//  Instrument i = Instrument.Violin;     
+  play(Pitch.C4, 4);
+  return;
+}
