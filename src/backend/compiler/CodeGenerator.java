@@ -16,6 +16,7 @@ import frontend.MusicParser.*;
 import intermediate.symtab.Symtab;
 import intermediate.symtab.SymtabEntry;
 import intermediate.symtab.SymtabEntry.Kind;
+import runtime.Instrument;
 
 /**
  * Walks the parse tree and emits Jasmin code.
@@ -528,6 +529,13 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
             case "Duration" -> {
                 int i = java.util.Arrays.asList(DURATIONS).indexOf(name);
                 value = i < 0 ? -1 : 4 >> i;
+            }
+            case "Instrument" -> {
+                try {
+                    value = Instrument.valueOf(name).programNumber();
+                } catch (IllegalArgumentException e) {
+                    value = -1;
+                }
             }
             default -> {
                 var m = NOTE_NAME.matcher(name);
