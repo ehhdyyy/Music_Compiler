@@ -16,14 +16,15 @@ type      : 'int'
           | 'Chord'
           | 'Measure'
           | 'Track'
-          | 'Song';
+          | 'Song'
+          | 'Instrument';
 
 songDecl : 'song' ID '{' songMember* '}';
 songMember : callStmt | trackDecl ;
 trackDecl : 'track' ID block ;
 
-// Named constants such as Pitch.C4, Chord.Major, Duration.Quarter
-enumLit : ('Pitch' | 'Chord' | 'Duration') '.' ID ;
+// Named constants such as Pitch.C4, Chord.Major, Duration.Quarter, Instrument.AcousticGrandPiano
+enumLit : ('Pitch' | 'Chord' | 'Duration' | 'Instrument') '.' ID ;
 
 paramList : param (',' param)* ;
 param     : type ID ;
