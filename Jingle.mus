@@ -57,8 +57,9 @@ song Tune {
     }
     
     track harmony {
-        volume(50);
+        volume(100);
 
+        velocity(50);
         for (int i = 0; i < 2; i = i + 1) {
             chord(Pitch.C3, Chord.Major, 8);
             chord(Pitch.C3, Chord.Major, 8);

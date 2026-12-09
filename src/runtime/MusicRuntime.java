@@ -20,8 +20,9 @@ public class MusicRuntime
     private static Synthesizer synth;
     private static MidiChannel channel;
     private static int bpm = 120;
-    private static int velocity = 90;
     private static boolean started = false;
+    private static int defaultVelocity = 90;
+    private static int defaultVolume = 100;
 
     private static boolean recording = false;
     private static Song currentSong;
@@ -97,7 +98,7 @@ public class MusicRuntime
     {
         if (beats <= 0) return;
         if (currentTrack == null) return;
-        currentTrack.add(new Note(start, pitch, beats, velocity, line));
+        currentTrack.add(new Note(start, pitch, beats, currentTrack.getVelocity(), line));
     }
 
     public static void beginSong()
@@ -117,6 +118,10 @@ public class MusicRuntime
         currentSong.addTrack(currentTrack);
     }
 
+    private static int velocityModifiedByVolume(int velocity, int volume) {
+        return (int)Math.round(velocity*volume/100.0);
+    }
+
     /** Play every recorded track on one clock. A shared pitch stays on until
      *  the last track holding it ends. */
     public static void perform()
@@ -128,7 +133,7 @@ public class MusicRuntime
         if (currentSong != null) {
             for (Track track : currentSong.tracks()) {
                 for (Note note : track.notes()) {
-                    events.add(new Ev(note.startBeat(), ON, note.pitch(), note.velocity(), note.text()));
+                    events.add(new Ev(note.startBeat(),                    ON, note.pitch(), velocityModifiedByVolume(note.velocity(), track.getVolume()), note.text()));
                     events.add(new Ev(note.startBeat() + note.duration(), OFF, note.pitch(), 0, null));
                 }
             }
@@ -201,7 +206,11 @@ public class MusicRuntime
             return;
         }
         System.out.println(line);
-        if (channel != null) channel.noteOn(pitch, velocity);
+        if (channel != null) 
+            if (currentTrack != null)
+                channel.noteOn(pitch, velocityModifiedByVolume(currentTrack.getVelocity(), currentTrack.getVolume()));
+            else
+                channel.noteOn(pitch, velocityModifiedByVolume(defaultVelocity, defaultVolume));
         sleepBeats(beats);
         if (channel != null) channel.noteOff(pitch);
     }
@@ -241,7 +250,11 @@ public class MusicRuntime
             return;
         }
         System.out.println(line);
-        if (channel != null) for (int n : notes) channel.noteOn(n, velocity);
+        if (channel != null) 
+            if (currentTrack != null)
+                for (int n : notes) channel.noteOn(n, velocityModifiedByVolume(currentTrack.getVelocity(), currentTrack.getVolume()));
+            else
+                for (int n : notes) channel.noteOn(n, velocityModifiedByVolume(defaultVelocity, defaultVolume));
         sleepBeats(beats);
         if (channel != null) for (int n : notes) channel.noteOff(n);
     }
@@ -270,7 +283,22 @@ public class MusicRuntime
         if (channel != null) channel.programChange(p);
     }
 
-    public static void volume(int v) { velocity = Math.max(0, Math.min(127, v)); }
+    //0-100%
+    public static void volume(int v) { 
+        int boundedV = Math.max(0, Math.min(100, v));
+        if (currentTrack != null)
+            currentTrack.volume(boundedV); 
+        else
+            defaultVolume = boundedV;
+    }
+
+    public static void velocity(int v) { 
+        int boundedV = Math.max(0, Math.min(127, v));
+        if (currentTrack != null)
+            currentTrack.velocity(boundedV); 
+        else
+            defaultVelocity = boundedV;
+    }
 
     public static void print(int value) { System.out.println(value); }
 

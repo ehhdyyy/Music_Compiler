@@ -101,8 +101,9 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
         builtin("rest",       "void", List.of(Set.of("Duration", "int")));         // rest(beats)
         builtin("tempo",      "void", "int");         // tempo(bpm)
         builtin("instrument", "void", List.of(Set.of("Instrument", "int")));         // instrument(program 0-127)  
-        builtin("volume",     "void", "int");         // volume(velocity 0-127)
+        builtin("volume",     "void", "int");         // volume(volume 0-100%)
         builtin("print",      "void", "int");         // print(value)
+        builtin("velocity",   "void", "int");           // velocity(velocity 0-127)
     }
 
     //Single type functions
