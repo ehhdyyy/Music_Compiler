@@ -1,6 +1,6 @@
 compose Asturias
 
-func void strike(int note) {
+func void strike(Pitch note) {
     play(note, 1);
     play(Pitch.B3, 1);
 }
