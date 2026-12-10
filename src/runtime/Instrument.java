@@ -1,8 +1,9 @@
 package runtime;
 
-/** General MIDI instrument programs. */
+/** General MIDI Level 1 programs, numbered 0-127 as required by MIDI. */
 public enum Instrument
 {
+    // Piano
     AcousticGrandPiano(0),
     BrightAcousticPiano(1),
     ElectricGrandPiano(2),
@@ -10,7 +11,9 @@ public enum Instrument
     ElectricPiano1(4),
     ElectricPiano2(5),
     Harpsichord(6),
-    Clavinet(7),
+    Clavi(7),
+
+    // Chromatic percussion
     Celesta(8),
     Glockenspiel(9),
     MusicBox(10),
@@ -19,6 +22,8 @@ public enum Instrument
     Xylophone(13),
     TubularBells(14),
     Dulcimer(15),
+
+    // Organ
     DrawbarOrgan(16),
     PercussiveOrgan(17),
     RockOrgan(18),
@@ -27,6 +32,8 @@ public enum Instrument
     Accordion(21),
     Harmonica(22),
     TangoAccordion(23),
+
+    // Guitar
     AcousticGuitarNylon(24),
     AcousticGuitarSteel(25),
     ElectricGuitarJazz(26),
@@ -35,6 +42,8 @@ public enum Instrument
     OverdrivenGuitar(29),
     DistortionGuitar(30),
     GuitarHarmonics(31),
+
+    // Bass
     AcousticBass(32),
     ElectricBassFinger(33),
     ElectricBassPick(34),
@@ -43,6 +52,8 @@ public enum Instrument
     SlapBass2(37),
     SynthBass1(38),
     SynthBass2(39),
+
+    // Solo strings
     Violin(40),
     Viola(41),
     Cello(42),
@@ -51,6 +62,8 @@ public enum Instrument
     PizzicatoStrings(45),
     OrchestralHarp(46),
     Timpani(47),
+
+    // Ensemble
     StringEnsemble1(48),
     StringEnsemble2(49),
     SynthStrings1(50),
@@ -59,6 +72,8 @@ public enum Instrument
     VoiceOohs(53),
     SynthVoice(54),
     OrchestraHit(55),
+
+    // Brass
     Trumpet(56),
     Trombone(57),
     Tuba(58),
@@ -67,6 +82,8 @@ public enum Instrument
     BrassSection(61),
     SynthBrass1(62),
     SynthBrass2(63),
+
+    // Reed
     SopranoSax(64),
     AltoSax(65),
     TenorSax(66),
@@ -75,6 +92,8 @@ public enum Instrument
     EnglishHorn(69),
     Bassoon(70),
     Clarinet(71),
+
+    // Pipe
     Piccolo(72),
     Flute(73),
     Recorder(74),
@@ -83,14 +102,18 @@ public enum Instrument
     Shakuhachi(77),
     Whistle(78),
     Ocarina(79),
+
+    // Synth lead
     Lead1Square(80),
     Lead2Sawtooth(81),
     Lead3Calliope(82),
     Lead4Chiff(83),
     Lead5Charang(84),
     Lead6Voice(85),
-    Lead7Fifth(86),
+    Lead7Fifths(86),
     Lead8BassAndLead(87),
+
+    // Synth pad
     Pad1NewAge(88),
     Pad2Warm(89),
     Pad3Polysynth(90),
@@ -99,6 +122,8 @@ public enum Instrument
     Pad6Metallic(93),
     Pad7Halo(94),
     Pad8Sweep(95),
+
+    // Synth effects
     FX1Rain(96),
     FX2Soundtrack(97),
     FX3Crystal(98),
@@ -107,6 +132,8 @@ public enum Instrument
     FX6Goblins(101),
     FX7Echoes(102),
     FX8SciFi(103),
+
+    // Ethnic
     Sitar(104),
     Banjo(105),
     Shamisen(106),
@@ -115,6 +142,8 @@ public enum Instrument
     Bagpipe(109),
     Fiddle(110),
     Shanai(111),
+
+    // Percussive
     TinkleBell(112),
     Agogo(113),
     SteelDrums(114),
@@ -123,6 +152,8 @@ public enum Instrument
     MelodicTom(117),
     SynthDrum(118),
     ReverseCymbal(119),
+
+    // Sound effects
     GuitarFretNoise(120),
     BreathNoise(121),
     Seashore(122),
