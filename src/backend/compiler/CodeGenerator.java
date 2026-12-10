@@ -221,7 +221,20 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
             TrackDeclContext track = member.trackDecl();
             if (track != null) {
                 emitter.comment("track " + track.ID().getText());
-                emitter.emit("invokestatic " + RUNTIME + "/beginTrack()V");
+                int channel;
+                try {
+                    channel = Integer.parseInt(track.INT().getText());
+                } catch (NumberFormatException e) {
+                    error(track, "channel number is too large");
+                    channel = 0;
+                }
+
+                if (channel < 0 || channel > 15) {
+                    error(track, "MIDI channel must be 0-15");
+                    channel = 0;
+                }
+                emitter.loadInt(channel);
+                emitter.emit("invokestatic " + RUNTIME + "/beginTrack(I)V");
                 visit(track.block());
             } else {
                 visit(member.callStmt());
