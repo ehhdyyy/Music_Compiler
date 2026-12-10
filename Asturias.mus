@@ -1,6 +1,6 @@
 compose Asturias
 
-func void strike(int note) {
+func void strike(Pitch note) {
     play(note, 1);
     play(Pitch.B3, 1);
 }
@@ -26,7 +26,7 @@ func void turn() {
 }
 
 song Leyenda {
-    track melody {
+    track melody channel 0{
         volume(100);
         cell();
         cell();
@@ -37,7 +37,7 @@ song Leyenda {
         }
     }
     // Silent during the first two bars, then the second high string.
-    track high {
+    track high channel 1{
         volume(85);
         rest(24);
         for (int i = 0; i < 18; i = i + 1) {
@@ -45,7 +45,7 @@ song Leyenda {
             play(Pitch.E4, 1);
         }
     }
-    track bass {
+    track bass channel 2{
         volume(65);
         for (int i = 0; i < 5; i = i + 1) {
             play(Pitch.E2, 12);
@@ -55,6 +55,6 @@ song Leyenda {
 
 main {
     tempo(360);
-    instrument(24);    // General MIDI nylon guitar
+    instrument(Instrument.AcousticGuitarNylon); 
     Leyenda();
 }

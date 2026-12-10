@@ -1,6 +1,6 @@
 compose Bad
 func int twice(int x) { return x * 2; }
-song S { tempo(100); track t { play(60,1); } }
+song S { tempo(100); track t channel 99{ play(60,1); } }
 main {
     play(Pitch.H9, 1);
     int x = 99999999999;
@@ -17,5 +17,5 @@ main {
     a = false;
     Pitch p = Duration.Whole;
     Chord ch = Pitch.C4;
-//    Instrument i = Pitch.C4;
+    Instrument i = Pitch.C4;
 }

@@ -1,0 +1,132 @@
+compose JesusPaidItAll
+
+// Melody pitches follow the full score; organ and cello provide arranged backing.
+// Durations are eighth-note units, so 184 units/minute equals quarter = 92.
+song JesusPaidItAllSong {
+    tempo(184);
+
+    track melody channel 0 {
+        instrument(Instrument.Violin);
+        volume(82);
+
+        // Pickup
+        play(Pitch.Eb4, 1);
+        play(Pitch.G4, 1);
+
+        // Verse, bars 1-8
+        play(Pitch.Bb4, 2);
+        play(Pitch.C5, 1);
+        play(Pitch.Bb4, 1);
+        play(Pitch.G4, 2);
+
+        play(Pitch.Eb4, 4);
+        play(Pitch.Eb4, 2);
+
+        play(Pitch.F4, 2);
+        play(Pitch.F4, 2);
+        play(Pitch.Eb4, 1);
+        play(Pitch.F4, 1);
+
+        play(Pitch.G4, 2);
+        play(Pitch.Eb4, 2);
+        play(Pitch.G4, 2);
+
+        play(Pitch.Bb4, 2);
+        play(Pitch.C5, 1);
+        play(Pitch.Bb4, 1);
+        play(Pitch.G4, 2);
+
+        play(Pitch.Eb4, 2);
+        play(Pitch.Eb4, 2);
+        play(Pitch.F4, 2);
+
+        play(Pitch.G4, 2);
+        play(Pitch.Ab4, 1);
+        play(Pitch.G4, 1);
+        play(Pitch.F4, 2);
+
+        play(Pitch.Eb4, 6);
+
+        // Refrain, bars 9-16
+        play(Pitch.Bb4, 3);
+        play(Pitch.C5, 1);
+        play(Pitch.Bb4, 1);
+        play(Pitch.G4, 1);
+
+        play(Pitch.Eb5, 6);
+
+        play(Pitch.Bb4, 3);
+        play(Pitch.C5, 1);
+        play(Pitch.Bb4, 1);
+        play(Pitch.G4, 1);
+
+        play(Pitch.F4, 6);
+
+        play(Pitch.Bb4, 3);
+        play(Pitch.C5, 1);
+        play(Pitch.Bb4, 1);
+        play(Pitch.G4, 1);
+
+        play(Pitch.Eb5, 2);
+        play(Pitch.D5, 1);
+        play(Pitch.C5, 1);
+        play(Pitch.Eb5, 2);
+
+        play(Pitch.G4, 2);
+        play(Pitch.Ab4, 1);
+        play(Pitch.G4, 1);
+        play(Pitch.F4, 2);
+
+        play(Pitch.Eb4, 6);
+    }
+
+    track harmony channel 1 {
+        instrument(Instrument.ChurchOrgan);
+        volume(50);
+
+        chord(Pitch.Eb3, Chord.Major, 2);
+        chord(Pitch.Eb3, Chord.Major, 6);
+        chord(Pitch.Bb2, Chord.Major, 6);
+        chord(Pitch.C3, Chord.Minor, 6);
+        chord(Pitch.Ab2, Chord.Major, 6);
+        chord(Pitch.Eb3, Chord.Major, 6);
+        chord(Pitch.Ab2, Chord.Major, 6);
+        chord(Pitch.Bb2, Chord.Major, 6);
+        chord(Pitch.Bb2, Chord.Dom7, 6);
+        chord(Pitch.Eb3, Chord.Major, 6);
+        chord(Pitch.Ab2, Chord.Major, 6);
+        chord(Pitch.Eb3, Chord.Major, 6);
+        chord(Pitch.Bb2, Chord.Dom7, 6);
+        chord(Pitch.Eb3, Chord.Major, 6);
+        chord(Pitch.A2, Chord.Dim, 6);
+        chord(Pitch.Bb2, Chord.Dom7, 6);
+        chord(Pitch.Eb3, Chord.Major, 6);
+    }
+
+    track bass channel 2 {
+        instrument(Instrument.Cello);
+        volume(64);
+
+        play(Pitch.Eb2, 2);
+        play(Pitch.Eb2, 6);
+        play(Pitch.Bb1, 6);
+        play(Pitch.C2, 6);
+        play(Pitch.Ab1, 6);
+        play(Pitch.Eb2, 6);
+        play(Pitch.Ab1, 6);
+        play(Pitch.Bb1, 6);
+        play(Pitch.Bb1, 6);
+        play(Pitch.Eb2, 6);
+        play(Pitch.Ab1, 6);
+        play(Pitch.Eb2, 6);
+        play(Pitch.Bb1, 6);
+        play(Pitch.Eb2, 6);
+        play(Pitch.A1, 6);
+        play(Pitch.Bb1, 6);
+        play(Pitch.Eb2, 6);
+    }
+}
+
+main {
+    JesusPaidItAllSong();
+}

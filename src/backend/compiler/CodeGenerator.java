@@ -16,6 +16,7 @@ import frontend.MusicParser.*;
 import intermediate.symtab.Symtab;
 import intermediate.symtab.SymtabEntry;
 import intermediate.symtab.SymtabEntry.Kind;
+import runtime.Instrument;
 
 /**
  * Walks the parse tree and emits Jasmin code.
@@ -101,8 +102,9 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
         builtin("rest",       "void", List.of(Set.of("Duration", "int")));         // rest(beats)
         builtin("tempo",      "void", "int");         // tempo(bpm)
         builtin("instrument", "void", List.of(Set.of("Instrument", "int")));         // instrument(program 0-127)  
-        builtin("volume",     "void", "int");         // volume(velocity 0-127)
+        builtin("volume",     "void", "int");         // volume(volume 0-100%)
         builtin("print",      "void", "int");         // print(value)
+        builtin("velocity",   "void", "int");           // velocity(velocity 0-127)
     }
 
     //Single type functions
@@ -219,7 +221,20 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
             TrackDeclContext track = member.trackDecl();
             if (track != null) {
                 emitter.comment("track " + track.ID().getText());
-                emitter.emit("invokestatic " + RUNTIME + "/beginTrack()V");
+                int channel;
+                try {
+                    channel = Integer.parseInt(track.INT().getText());
+                } catch (NumberFormatException e) {
+                    error(track, "channel number is too large");
+                    channel = 0;
+                }
+
+                if (channel < 0 || channel > 15) {
+                    error(track, "MIDI channel must be 0-15");
+                    channel = 0;
+                }
+                emitter.loadInt(channel);
+                emitter.emit("invokestatic " + RUNTIME + "/beginTrack(I)V");
                 visit(track.block());
             } else {
                 visit(member.callStmt());
@@ -527,6 +542,13 @@ public class CodeGenerator extends MusicBaseVisitor<Void>
             case "Duration" -> {
                 int i = java.util.Arrays.asList(DURATIONS).indexOf(name);
                 value = i < 0 ? -1 : 4 >> i;
+            }
+            case "Instrument" -> {
+                try {
+                    value = Instrument.valueOf(name).programNumber();
+                } catch (IllegalArgumentException e) {
+                    value = -1;
+                }
             }
             default -> {
                 var m = NOTE_NAME.matcher(name);

@@ -8,7 +8,7 @@ main {
   Pitch q = p;
   Pitch pi = 5;
   Pitch pit = x;
-//  Instrument i = Instrument.Violin;     
+  Instrument i = Instrument.Violin;     
   play(Pitch.C4, 4);
   return;
 }

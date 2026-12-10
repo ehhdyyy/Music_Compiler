@@ -1,0 +1,74 @@
+compose OdeToJoy
+
+song OdeToJoySong {
+    tempo(120);
+
+    track melody channel 0 {
+        instrument(Instrument.Violin);
+        volume(90);
+
+        play(Pitch.E4, 1);
+        play(Pitch.E4, 1);
+        play(Pitch.F4, 1);
+        play(Pitch.G4, 1);
+        play(Pitch.G4, 1);
+        play(Pitch.F4, 1);
+        play(Pitch.E4, 1);
+        play(Pitch.D4, 1);
+        play(Pitch.C4, 1);
+        play(Pitch.C4, 1);
+        play(Pitch.D4, 1);
+        play(Pitch.E4, 1);
+        play(Pitch.E4, 1);
+        play(Pitch.D4, 1);
+        play(Pitch.D4, 2);
+
+        play(Pitch.E4, 1);
+        play(Pitch.E4, 1);
+        play(Pitch.F4, 1);
+        play(Pitch.G4, 1);
+        play(Pitch.G4, 1);
+        play(Pitch.F4, 1);
+        play(Pitch.E4, 1);
+        play(Pitch.D4, 1);
+        play(Pitch.C4, 1);
+        play(Pitch.C4, 1);
+        play(Pitch.D4, 1);
+        play(Pitch.E4, 1);
+        play(Pitch.D4, 1);
+        play(Pitch.C4, 1);
+        play(Pitch.C4, 2);
+    }
+
+    track harmony channel 1 {
+        instrument(Instrument.AcousticGrandPiano);
+        volume(65);
+
+        chord(Pitch.C3, Chord.Major, 4);
+        chord(Pitch.G2, Chord.Major, 4);
+        chord(Pitch.C3, Chord.Major, 4);
+        chord(Pitch.G2, Chord.Major, 4);
+        chord(Pitch.C3, Chord.Major, 4);
+        chord(Pitch.F2, Chord.Major, 4);
+        chord(Pitch.G2, Chord.Major, 4);
+        chord(Pitch.C3, Chord.Major, 4);
+    }
+
+    track bass channel 2 {
+        instrument(Instrument.AcousticBass);
+        volume(60);
+
+        play(Pitch.C2, 4);
+        play(Pitch.G2, 4);
+        play(Pitch.C2, 4);
+        play(Pitch.G2, 4);
+        play(Pitch.C2, 4);
+        play(Pitch.F2, 4);
+        play(Pitch.G2, 4);
+        play(Pitch.C2, 4);
+    }
+}
+
+main {
+    OdeToJoySong();
+}

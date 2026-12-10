@@ -17,11 +17,15 @@ import javax.sound.midi.Synthesizer;
  */
 public class MusicRuntime
 {
+    public static final int MAX_INSTRUMENT = 127;
+    private static final int NO_CHANNEL = -1;
+    private static final int FALLBACK_CHANNEL = 0;
     private static Synthesizer synth;
-    private static MidiChannel channel;
+    private static MidiChannel[] channels;
     private static int bpm = 120;
-    private static int velocity = 90;
     private static boolean started = false;
+    private static int fallbackVelocity = 90;
+    private static int fallbackVolume = 100;
 
     private static boolean recording = false;
     private static Song currentSong;
@@ -33,12 +37,12 @@ public class MusicRuntime
 
     private static final class Ev implements Comparable<Ev>
     {
-        final int beat, kind, pitch, extra;
+        final int beat, kind, pitch, extra, channel;
         final String text;
-        Ev(int beat, int kind, int pitch, int extra, String text)
+        Ev(int beat, int kind, int pitch, int extra, int channel, String text)
         {
             this.beat = beat; this.kind = kind; this.pitch = pitch;
-            this.extra = extra; this.text = text;
+            this.extra = extra; this.channel = channel; this.text = text;
         }
         public int compareTo(Ev o)
         {
@@ -54,7 +58,7 @@ public class MusicRuntime
         try {
             synth = MidiSystem.getSynthesizer();
             synth.open();
-            channel = synth.getChannels()[0];
+            channels = synth.getChannels();
             // Ready signal: the synth's clock only advances once its audio line is consuming samples.
             long start = synth.getMicrosecondPosition();
             long giveUp = System.nanoTime() + 5_000_000_000L;
@@ -97,7 +101,7 @@ public class MusicRuntime
     {
         if (beats <= 0) return;
         if (currentTrack == null) return;
-        currentTrack.add(new Note(start, pitch, beats, velocity, line));
+        currentTrack.add(new Note(start, pitch, beats, currentTrack.getVelocity(), line));
     }
 
     public static void beginSong()
@@ -110,11 +114,17 @@ public class MusicRuntime
         events.clear();
     }
 
-    public static void beginTrack()
+    public static void beginTrack(int channel)
     {
         if (!recording) return;
-        currentTrack = new Track("track-" + (currentSong.tracks().size() + 1));
+        if (channel < Track.MIN_CHANNEL || channel > Track.MAX_CHANNEL)
+            throw new IllegalArgumentException("MIDI channel must be 0-15");
+        currentTrack = new Track("track-" + (currentSong.tracks().size() + 1), channel);
         currentSong.addTrack(currentTrack);
+    }
+
+    private static int velocityModifiedByVolume(int velocity, int volume) {
+        return (int)Math.round(velocity*volume/100.0);
     }
 
     /** Play every recorded track on one clock. A shared pitch stays on until
@@ -128,13 +138,13 @@ public class MusicRuntime
         if (currentSong != null) {
             for (Track track : currentSong.tracks()) {
                 for (Note note : track.notes()) {
-                    events.add(new Ev(note.startBeat(), ON, note.pitch(), note.velocity(), note.text()));
-                    events.add(new Ev(note.startBeat() + note.duration(), OFF, note.pitch(), 0, null));
+                    events.add(new Ev(note.startBeat(),                    ON, note.pitch(), velocityModifiedByVolume(note.velocity(), track.getVolume()), track.getChannel(), note.text()));
+                    events.add(new Ev(note.startBeat() + note.duration(), OFF, note.pitch(), 0, track.getChannel(), null));
                 }
             }
         }
         events.sort(null);
-        int[] held = new int[128];
+        int[][] held = new int[16][128];
         int now = 0, i = 0;
         while (i < events.size()) {
             int beat = events.get(i).beat;
@@ -148,25 +158,25 @@ public class MusicRuntime
         currentSong = null;
     }
 
-    private static void apply(Ev e, int[] held)
+    private static void apply(Ev e, int[][] held)
     {
         if (e.kind == TEMPO) {
             bpm = e.extra;
             System.out.println(e.text);
         } else if (e.kind == INSTR) {
-            if (channel != null) channel.programChange(e.extra);
+            if (channels[e.channel] != null) channels[e.channel].programChange(e.extra);
         } else if (e.kind == PRINT) {
             System.out.println(e.text);
         } else if (e.kind == OFF) {
-            if (held[e.pitch] == 0) return;
-            if (--held[e.pitch] == 0 && channel != null) channel.noteOff(e.pitch);
+            if (held[e.channel][e.pitch] == 0) return;
+            if (--held[e.channel][e.pitch] == 0 && channels[e.channel] != null) channels[e.channel].noteOff(e.pitch);
         } else {
             if (e.text != null) System.out.println(e.text);
-            if (channel != null) {
-                if (held[e.pitch] > 0) channel.noteOff(e.pitch); // retrigger over a held pitch
-                channel.noteOn(e.pitch, e.extra);
+            if (channels[e.channel] != null) {
+                if (held[e.channel][e.pitch] > 0) channels[e.channel].noteOff(e.pitch); // retrigger over a held pitch
+                channels[e.channel].noteOn(e.pitch, e.extra);
             }
-            held[e.pitch]++;
+            held[e.channel][e.pitch]++;
         }
     }
 
@@ -174,7 +184,7 @@ public class MusicRuntime
     {
         int b = Math.max(1, newBpm);
         if (recording) {
-            events.add(new Ev(currentBeat(), TEMPO, 0, b, "tempo " + b));
+            events.add(new Ev(currentBeat(), TEMPO, 0, b, NO_CHANNEL, "tempo " + b));
             return;
         }
         bpm = b;
@@ -201,9 +211,7 @@ public class MusicRuntime
             return;
         }
         System.out.println(line);
-        if (channel != null) channel.noteOn(pitch, velocity);
-        sleepBeats(beats);
-        if (channel != null) channel.noteOff(pitch);
+        playSound(new int[] {pitch}, beats);
     }
 
     /** Chord qualities: semitone offsets from the root, indexed by the quality code. */
@@ -235,15 +243,22 @@ public class MusicRuntime
                       + " [" + sb + "] for " + beats + " beat(s)";
         if (recording) {
             int start = currentBeat();
-            events.add(new Ev(start, PRINT, 0, 0, line));
+            events.add(new Ev(start, PRINT, 0, 0, NO_CHANNEL, line));
             for (int n : notes) recordNote(start, n, beats, null);
             advance(beats);
             return;
         }
         System.out.println(line);
-        if (channel != null) for (int n : notes) channel.noteOn(n, velocity);
+        playSound(notes, beats);
+    }
+
+    private static void playSound(int[] notes, int beats) {
+        if (currentTrack != null)
+            for (int pitch: notes) channels[activeChannelNumber()].noteOn(pitch, velocityModifiedByVolume(currentTrack.getVelocity(), currentTrack.getVolume()));
+        else 
+            for (int pitch: notes) channels[activeChannelNumber()].noteOn(pitch, velocityModifiedByVolume(fallbackVelocity, fallbackVolume));
         sleepBeats(beats);
-        if (channel != null) for (int n : notes) channel.noteOff(n);
+        for (int pitch: notes) channels[activeChannelNumber()].noteOff(pitch);
     }
 
     public static void rest(int beats)
@@ -251,7 +266,7 @@ public class MusicRuntime
         init();
         String line = "rest " + beats + " beat(s)";
         if (recording) {
-            events.add(new Ev(currentBeat(), PRINT, 0, 0, line));
+            events.add(new Ev(currentBeat(), PRINT, 0, 0, NO_CHANNEL, line));
             advance(beats);
             return;
         }
@@ -262,15 +277,36 @@ public class MusicRuntime
     public static void instrument(int program)
     {
         init();
-        int p = Math.max(0, Math.min(127, program));
+        int p = Math.max(0, Math.min(MAX_INSTRUMENT, program));
         if (recording) {
-            events.add(new Ev(currentBeat(), INSTR, 0, p, null));
+            events.add(new Ev(currentBeat(), INSTR, 0, p, activeChannelNumber(), null));
             return;
         }
-        if (channel != null) channel.programChange(p);
+        channels[activeChannelNumber()].programChange(p);
     }
 
-    public static void volume(int v) { velocity = Math.max(0, Math.min(127, v)); }
+    private static int activeChannelNumber() {
+        return currentTrack != null
+            ? currentTrack.getChannel()
+            : FALLBACK_CHANNEL;
+    }
+
+    //0-100%
+    public static void volume(int v) { 
+        int boundedV = Math.max(0, Math.min(100, v));
+        if (currentTrack != null)
+            currentTrack.volume(boundedV); 
+        else
+            fallbackVolume = boundedV;
+    }
+
+    public static void velocity(int v) { 
+        int boundedV = Math.max(0, Math.min(127, v));
+        if (currentTrack != null)
+            currentTrack.velocity(boundedV); 
+        else
+            fallbackVelocity = boundedV;
+    }
 
     public static void print(int value) { System.out.println(value); }
 
