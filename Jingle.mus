@@ -40,7 +40,7 @@ func void jingle() {
 }
 
 song Tune {
-    track melody {
+    track melody channel 0{
         verse();
         jingle();
         // "Oh what fun it is to ride in a one-horse open sleigh"
@@ -56,7 +56,7 @@ song Tune {
         play(Pitch.C4, 8);
     }
     
-    track harmony {
+    track harmony channel 1{
         volume(100);
 
         velocity(50);

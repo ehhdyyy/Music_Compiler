@@ -21,7 +21,7 @@ type      : 'int'
 
 songDecl : 'song' ID '{' songMember* '}';
 songMember : callStmt | trackDecl ;
-trackDecl : 'track' ID block ;
+trackDecl : 'track' ID 'channel' INT block ;
 
 // Named constants such as Pitch.C4, Chord.Major, Duration.Quarter, Instrument.AcousticGrandPiano
 enumLit : ('Pitch' | 'Chord' | 'Duration' | 'Instrument') '.' ID ;

@@ -1,7 +1,7 @@
 compose Chords
 
 // Chord progressions using the chord(root, quality, beats) builtin and the
-// named constants Pitch.<note>, Chord.<quality> and Duration.<length>.
+// named constants Pitch.<note>, Chord.<quality>, Instrument.<instrument> and Duration.<length>.
 // Chord qualities: Major, Minor, Dim, Aug, Dom7, Maj7, Min7 (codes 0 to 6)
 
 // I - V - vi - IV in the key whose tonic is 'key'
@@ -21,7 +21,7 @@ func void twoFiveOne(Pitch key) {
 
 main {
     tempo(100);
-    instrument(0);              // acoustic grand piano
+    instrument(Instrument.AcousticGrandPiano);
 
     // Play the pop progression in C, then in G
     popProgression(Pitch.C4, Duration.Half);
