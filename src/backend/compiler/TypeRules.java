@@ -111,7 +111,6 @@ final class TypeRules
         return type.equals("Pitch")
             || type.equals("Duration")
             || type.equals("Instrument")
-            || type.equals("Chord")
-            || type.equals("Volume");
+            || type.equals("Chord");
     }
 }
